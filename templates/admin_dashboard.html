@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MCA eConsultation — Admin Dashboard</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.25/dist/jspdf.plugin.autotable.min.js"></script>
+
+  <style>
+    :root{ --gov-blue:#0b5ed7; --gov-light:#f4f7fb; --gov-grey:#6c757d; }
+    body{ background:var(--gov-light); }
+    .sidebar{ min-height:100vh; background:#fff; border-right:1px solid #e6eefc; }
+    .mca-logo{ width:42px;height:42px;background:#e9f0ff;display:flex;align-items:center;justify-content:center;border-radius:6px;color:var(--gov-blue);font-weight:700; }
+    .card-head{ background:linear-gradient(90deg, rgba(11,94,215,0.06), rgba(11,94,215,0.01)); border-bottom:1px solid rgba(11,94,215,0.06); }
+    .badge-pos{ background:#198754; color:#fff; padding:.35rem .5rem; border-radius:.375rem; }
+    .badge-neu{ background:#6c757d; color:#fff; padding:.35rem .5rem; border-radius:.375rem; }
+    .badge-neg{ background:#dc3545; color:#fff; padding:.35rem .5rem; border-radius:.375rem; }
+    .badge-warning{ background:#fd7e14; color:#fff; padding:.35rem .5rem; border-radius:.375rem; }
+    .badge-info{ background:#0dcaf0; color:#000; padding:.35rem .5rem; border-radius:.375rem; }
+    .word-cloud-placeholder{ height:260px; border:1px dashed #d5e6ff; background:linear-gradient(180deg,#eef5ff,#f8fbff); display:flex;align-items:center;justify-content:center; color:#8aa7ff; }
+    .section { display:none; }
+    .section.active { display:block; }
+    @media (max-width:767px){ .sidebar{ display:none; } }
+    pre{ white-space:pre-wrap; word-wrap:break-word; }
+  </style>
+</head>
+<body>
+  <div class="d-flex">
+    <!-- Sidebar -->
+    <nav class="sidebar p-3 col-md-2 d-none d-md-block">
+      <div class="d-flex align-items-center gap-2 mb-4">
+        <div class="mca-logo">MCA</div>
+        <div>
+          <div style="font-weight:600;color:var(--gov-blue)">MCA eConsultation</div>
+          <small class="text-muted">Admin Panel</small>
+        </div>
+      </div>
+
+      <ul class="nav flex-column" id="sidebar-nav">
+        <li class="nav-item"><a class="nav-link active" href="#" data-target="home-section"><i class="bi bi-house-door-fill me-2"></i>Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" data-target="sentiment-section"><i class="bi bi-emoji-smile-fill me-2"></i>Sentiment Analysis</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" data-target="ai-insights-section"><i class="bi bi-robot me-2"></i>AI Insights</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" data-target="summaries-section"><i class="bi bi-journal-text me-2"></i>AI Summaries</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" data-target="wordcloud-section"><i class="bi bi-cloud-fill me-2"></i>Word Cloud</a></li>
+        <li class="nav-item"><a class="nav-link" href="#" data-target="export-section"><i class="bi bi-table me-2"></i>Export Data</a></li>
+      </ul>
+    </nav>
+
+    <!-- Main content -->
+    <div class="flex-grow-1 p-3">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h4 class="m-0">Admin Dashboard</h4>
+          <small class="text-muted">Review stakeholder comments & analytics</small>
+        </div>
+        <div>
+          <a href="{{ url_for('admin_logout') }}" class="btn btn-outline-secondary btn-sm">Logout</a>
+        </div>
+      </div>
+
+      <!-- Sections (only one visible at a time) -->
+      <!-- HOME: comments table (rendered server-side via Jinja) -->
+      <div id="home-section" class="section active">
+        <div class="card mb-3">
+          <div class="card-body">
+            <h5 class="card-title">All Comments</h5>
+            <div class="table-responsive">
+              <table class="table table-sm table-hover">
+                <thead class="table-light">
+                  <tr>
+                    <th>ID</th>
+                    <th>Stakeholder</th>
+                    <th>Comment</th>
+                    <th>Sentiment</th>
+                    <th>Draft / Act</th>
+                    <th>Submitted</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for f in feedbacks %}
+                  <tr>
+                    <td>{{ f.comment_id }}</td>
+                    <td>{{ f.stakeholder_name }}</td>
+                    <td style="max-width:420px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="{{ f.comment_text }}">{{ f.comment_text }}</td>
+                    <td>
+                      {% if f.sentiment == "Supportive" %}
+                        <span class="badge-pos">Supportive</span>
+                      {% elif f.sentiment == "Opposed" %}
+                        <span class="badge-neg">Opposed</span>
+                      {% elif f.sentiment == "Suggesting an amendment" %}
+                        <span class="badge-warning">Suggesting Amendment</span>
+                      {% elif f.sentiment == "Asking a question" %}
+                        <span class="badge-info">Asking Question</span>
+                      {% else %}
+                        <span class="badge-neu">{{ f.sentiment or "Neutral" }}</span>
+                      {% endif %}
+                    </td>
+                    <td>{{ f.act_title }}</td>
+                    <td>{{ f.submission_date }}</td>
+                    <td>
+                      <a href="{{ url_for('admin_delete_comment', comment_id=f.comment_id) }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Delete this comment?')">Delete</a>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SENTIMENT: Chart + small list -->
+      <div id="sentiment-section" class="section">
+        <div class="row g-3">
+          <div class="col-12 col-md-5">
+            <div class="card">
+              <div class="card-body">
+                <h5 class="card-title">Sentiment Distribution</h5>
+                <div style="height:300px;">
+                  <canvas id="sentimentChart"></canvas>
+                </div>
+                <div class="mt-2 d-flex justify-content-between">
+                  <small>Supportive: <strong id="stat-supportive">{{ sentiment_stats.Supportive or 0 }}</strong>%</small>
+                  <small>Opposed: <strong id="stat-opposed">{{ sentiment_stats.Opposed or 0 }}</strong>%</small>
+                  <small>Amendments: <strong id="stat-amendments">{{ sentiment_stats['Suggesting an amendment'] or 0 }}</strong>%</small>
+                  <small>Questions: <strong id="stat-questions">{{ sentiment_stats['Asking a question'] or 0 }}</strong>%</small>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-12 col-md-7">
+            <div class="card">
+              <div class="card-body">
+                <h5 class="card-title">Recent Comments</h5>
+                <div style="max-height:300px; overflow:auto;">
+                  {% for f in analytics.recent_activity %}
+                  <div class="mb-2">
+                    <div class="d-flex justify-content-between">
+                      <div><strong>{{ f.stakeholder_name }}</strong> <small class="text-muted">#{{ f.comment_id }}</small></div>
+                      <div>
+                        {% if f.sentiment == "Supportive" %}<span class="badge-pos">Supportive</span>
+                        {% elif f.sentiment == "Opposed" %}<span class="badge-neg">Opposed</span>
+                        {% elif f.sentiment == "Suggesting an amendment" %}<span class="badge-warning">Amendment</span>
+                        {% elif f.sentiment == "Asking a question" %}<span class="badge-info">Question</span>
+                        {% else %}<span class="badge-neu">{{ f.sentiment or "Neutral" }}</span>{% endif %}
+                      </div>
+                    </div>
+                    <div class="small text-muted">{{ f.comment_text }}</div>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI INSIGHTS -->
+      <div id="ai-insights-section" class="section">
+        <div class="row g-3">
+          <div class="col-12">
+            <div class="card">
+              <div class="card-header card-head">
+                <h5 class="mb-0">🤖 AI-Powered Analytics Dashboard</h5>
+                <small class="text-muted">Real-time insights powered by advanced language models</small>
+              </div>
+              <div class="card-body">
+                <div class="row g-3">
+                  <!-- AI Service Status -->
+                  <div class="col-12 col-md-4">
+                    <div class="card border-0 bg-light">
+                      <div class="card-body text-center">
+                        <i class="bi bi-cpu fs-1 text-primary"></i>
+                        <h6 class="mt-2">AI Service Status</h6>
+                        <span id="ai-status-badge" class="badge bg-secondary">Checking...</span>
+                        <div class="mt-2">
+                          <button id="refresh-ai-status" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <!-- Real-time Sentiment Analysis -->
+                  <div class="col-12 col-md-8">
+                    <div class="card border-0 bg-light">
+                      <div class="card-body">
+                        <h6><i class="bi bi-lightning-charge text-warning"></i> Real-time Sentiment Analysis</h6>
+                        <div class="mb-3">
+                          <textarea id="ai-test-comment" class="form-control" rows="3" placeholder="Enter a comment to analyze sentiment in real-time..."></textarea>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center">
+                          <button id="analyze-sentiment" class="btn btn-primary">
+                            <i class="bi bi-brain"></i> Analyze with AI
+                          </button>
+                          <div id="sentiment-result" class="text-end"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <!-- AI Insights -->
+                <div class="row g-3 mt-2">
+                  <div class="col-12">
+                    <div class="card border-0 bg-light">
+                      <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                          <h6><i class="bi bi-lightbulb text-warning"></i> AI Generated Insights</h6>
+                          <button id="generate-insights" class="btn btn-outline-success btn-sm">
+                            <i class="bi bi-magic"></i> Generate Insights
+                          </button>
+                        </div>
+                        <div id="ai-insights-content" class="text-muted">
+                          <p>Click "Generate Insights" to get AI-powered analysis of all stakeholder comments.</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                <!-- Bulk AI Operations -->
+                <div class="row g-3 mt-2">
+                  <div class="col-12">
+                    <div class="card border-0 bg-light">
+                      <div class="card-body">
+                        <h6><i class="bi bi-gear text-primary"></i> Bulk AI Operations</h6>
+                        <div class="d-flex gap-2 flex-wrap">
+                          <button id="recompute-all-sentiments" class="btn btn-warning btn-sm">
+                            <i class="bi bi-arrow-repeat"></i> Recompute All Sentiments
+                          </button>
+                          <button id="generate-all-summaries" class="btn btn-info btn-sm">
+                            <i class="bi bi-file-text"></i> Generate All Summaries
+                          </button>
+                          <button id="batch-analyze" class="btn btn-success btn-sm">
+                            <i class="bi bi-lightning"></i> Full AI Analysis
+                          </button>
+                        </div>
+                        <small class="text-muted d-block mt-2">
+                          ⚠️ Bulk operations may take time depending on the number of comments and AI service availability.
+                        </small>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI SUMMARIES -->
+      <div id="summaries-section" class="section">
+        <div class="card">
+          <div class="card-header card-head">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <h5 class="mb-0">🤖 AI-Generated Summaries</h5>
+                <small class="text-muted">Original comments vs AI-powered concise summaries</small>
+              </div>
+              <button id="generate-missing-summaries" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-magic"></i> Generate Missing Summaries
+              </button>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="row gy-3">
+              {% for f in feedbacks %}
+              <div class="col-12">
+                <div class="card border">
+                  <div class="card-header bg-light">
+                    <div class="d-flex justify-content-between align-items-center">
+                      <small class="text-muted">
+                        <strong>{{ f.stakeholder_name }}</strong> • {{ f.submission_date }} • 
+                        {% if f.sentiment == "Supportive" %}<span class="badge-pos">{{ f.sentiment }}</span>
+                        {% elif f.sentiment == "Concerns" %}<span class="badge-neg">{{ f.sentiment }}</span>
+                        {% else %}<span class="badge-neu">{{ f.sentiment or 'Pending' }}</span>{% endif %}
+                      </small>
+                      <button class="btn btn-sm btn-outline-secondary generate-summary-btn" data-comment-id="{{ f.comment_id }}">
+                        <i class="bi bi-robot"></i> AI Summary
+                      </button>
+                    </div>
+                  </div>
+                  <div class="row g-0">
+                    <div class="col-md-6 p-3 border-end">
+                      <h6 class="mb-2 text-primary"><i class="bi bi-file-text"></i> Original Comment</h6>
+                      <div class="small" style="max-height: 150px; overflow-y: auto;">{{ f.comment_text }}</div>
+                    </div>
+                    <div class="col-md-6 p-3" style="background:#f8f9fa;">
+                      <h6 class="mb-2 text-success"><i class="bi bi-brain"></i> AI Summary</h6>
+                      <div class="small summary-content" id="summary-{{ f.comment_id }}" style="max-height: 150px; overflow-y: auto;">
+                        {% if f.summary %}
+                          {{ f.summary }}
+                        {% else %}
+                          <span class="text-muted">Click "AI Summary" to generate</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- WORD CLOUD -->
+      <div id="wordcloud-section" class="section">
+        <div class="card">
+          <div class="card-body">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="card-title mb-0">Word Cloud</h5>
+              <button id="generate-wordcloud" class="btn btn-primary btn-sm">
+                <i class="bi bi-cloud-arrow-down"></i> Generate Word Cloud
+              </button>
+            </div>
+            <div id="wordcloud-container">
+              {% if wordcloud_image %}
+                <img src="{{ url_for('static', filename='images/wordcloud.png') }}" alt="Word Cloud" class="img-fluid" style="max-height:400px; display:block; margin:auto;">
+              {% else %}
+              <div class="word-cloud-placeholder">
+                <div class="text-center">
+                  <i class="bi bi-cloud-fill fs-1"></i>
+                  <div class="mt-2">Word cloud will appear here.</div>
+                  <small class="text-muted">Click "Generate Word Cloud" to create visualization</small>
+                </div>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EXPORT -->
+      <div id="export-section" class="section">
+        <div class="card">
+          <div class="card-body">
+            <h5 class="card-title">Export / Quick Actions</h5>
+            <div class="d-flex gap-2 mb-3">
+              <button id="export-csv" class="btn btn-outline-primary"><i class="bi bi-download me-1"></i>Export CSV (download shown rows)</button>
+              <button id="export-pdf" class="btn btn-outline-primary"><i class="bi bi-file-earmark-pdf-fill me-1"></i>Export PDF</button>
+              <button id="recompute" class="btn btn-warning ms-auto">Recompute missing sentiments/summaries</button>
+            </div>
+            <small class="text-muted d-block">Tip: Recompute is heavy — run only when needed.</small>
+            <hr>
+            <h6>Quick preview</h6>
+            <div class="table-responsive">
+              <table class="table table-sm">
+                <thead class="table-light">
+                  <tr><th>ID</th><th>Stakeholder</th><th>Comment (truncated)</th><th>Sentiment</th></tr>
+                </thead>
+                <tbody>
+                  {% for f in feedbacks %}
+                  <tr>
+                    <td>{{ f.comment_id }}</td>
+                    <td>{{ f.stakeholder_name }}</td>
+                    <td style="max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ f.comment_text }}</td>
+                    <td>
+                      {% if f.sentiment == "Supportive" %}<span class="badge-pos">Supportive</span>
+                      {% elif f.sentiment == "Concerns" %}<span class="badge-neg">Concerns</span>
+                      {% else %}<span class="badge-neu">Neutral</span>{% endif %}
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="mt-4 text-muted small">&copy; <span id="year">{{ (analytics.total_comments if analytics else 0) }}</span> Ministry of Corporate Affairs — eConsultation</footer>
+    </div>
+  </div>
+
+  <script>
+    // Server injected data (safe and small)
+    const feedbacks = {{ feedbacks | tojson | safe }};
+    const sentimentStats = {{ sentiment_stats | tojson | safe }};
+    // UI: sidebar toggles
+    document.querySelectorAll('#sidebar-nav a[data-target]').forEach(a=>{
+      a.addEventListener('click', (e)=>{
+        e.preventDefault();
+        document.querySelectorAll('#sidebar-nav .nav-link').forEach(n=>n.classList.remove('active'));
+        a.classList.add('active');
+        const target = a.getAttribute('data-target');
+        document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+        document.getElementById(target).classList.add('active');
+        // if sentiment section shown, ensure chart is drawn/updated
+        if(target === 'sentiment-section') drawSentimentChart();
+      });
+    });
+
+    // Chart.js pie - uses server-side stats
+    let sentimentChart = null;
+    function drawSentimentChart(){
+      const ctx = document.getElementById('sentimentChart').getContext('2d');
+      const data = {
+        labels: ['Supportive','Opposed','Amendments','Questions'],
+        datasets: [{
+          data: [
+            sentimentStats.Supportive || 0, 
+            sentimentStats.Opposed || 0, 
+            sentimentStats['Suggesting an amendment'] || 0,
+            sentimentStats['Asking a question'] || 0
+          ],
+          backgroundColor: ['#198754','#dc3545','#fd7e14','#0dcaf0']
+        }]
+      };
+      if(sentimentChart) sentimentChart.destroy();
+      sentimentChart = new Chart(ctx, {
+        type: 'pie',
+        data: data,
+        options: { responsive: true, maintainAspectRatio: false, plugins:{legend:{position:'bottom'}} }
+      });
+    }
+
+    // ========== AI FUNCTIONALITY ==========
+    
+    // Check AI service status
+    async function checkAIStatus() {
+      try {
+        const response = await fetch('{{ url_for("api_ai_status") }}');
+        const data = await response.json();
+        const badge = document.getElementById('ai-status-badge');
+        
+        if (data.ai_available) {
+          badge.className = 'badge bg-success';
+          badge.innerHTML = '<i class="bi bi-check-circle"></i> AI Service Online';
+        } else {
+          badge.className = 'badge bg-warning';
+          badge.innerHTML = '<i class="bi bi-exclamation-triangle"></i> Fallback Mode';
+        }
+      } catch (error) {
+        const badge = document.getElementById('ai-status-badge');
+        badge.className = 'badge bg-danger';
+        badge.innerHTML = '<i class="bi bi-x-circle"></i> Service Error';
+      }
+    }
+
+    // Analyze sentiment in real-time
+    async function analyzeSentiment() {
+      const comment = document.getElementById('ai-test-comment').value.trim();
+      const resultDiv = document.getElementById('sentiment-result');
+      const button = document.getElementById('analyze-sentiment');
+      
+      if (!comment) {
+        alert('Please enter a comment to analyze');
+        return;
+      }
+      
+      button.disabled = true;
+      button.innerHTML = '<i class="bi bi-hourglass-split"></i> Analyzing...';
+      resultDiv.innerHTML = '<span class="text-muted">Processing...</span>';
+      
+      try {
+        const response = await fetch('{{ url_for("api_ai_sentiment") }}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ comment: comment })
+        });
+        
+        const data = await response.json();
+        
+        if (data.sentiment) {
+          let sentiment = data.sentiment;
+          let badgeClass = 'badge-neu';
+          
+          // Find the highest confidence sentiment
+          if (typeof sentiment === 'object') {
+            const highestSentiment = Object.keys(sentiment).reduce((a, b) => 
+              sentiment[a] > sentiment[b] ? a : b
+            );
+            sentiment = highestSentiment;
+          }
+          
+          if (sentiment.includes('Supportive')) badgeClass = 'badge-pos';
+          else if (sentiment.includes('Opposed') || sentiment.includes('Concerns')) badgeClass = 'badge-neg';
+          else if (sentiment.includes('Suggesting')) badgeClass = 'badge bg-warning text-dark';
+          else if (sentiment.includes('Asking')) badgeClass = 'badge bg-info';
+          
+          resultDiv.innerHTML = `<span class="${badgeClass}">${sentiment}</span>`;
+        } else {
+          resultDiv.innerHTML = '<span class="text-danger">Analysis failed</span>';
+        }
+      } catch (error) {
+        resultDiv.innerHTML = '<span class="text-danger">Error occurred</span>';
+      } finally {
+        button.disabled = false;
+        button.innerHTML = '<i class="bi bi-brain"></i> Analyze with AI';
+      }
+    }
+
+    // Generate AI insights for all comments
+    async function generateInsights() {
+      const button = document.getElementById('generate-insights');
+      const contentDiv = document.getElementById('ai-insights-content');
+      
+      button.disabled = true;
+      button.innerHTML = '<i class="bi bi-hourglass-split"></i> Generating...';
+      contentDiv.innerHTML = '<div class="text-center"><div class="spinner-border spinner-border-sm me-2"></div>Generating AI insights...</div>';
+      
+      try {
+        const response = await fetch('{{ url_for("api_ai_insights") }}');
+        const data = await response.json();
+        
+        if (data.error) {
+          contentDiv.innerHTML = `<div class="text-danger">Error: ${data.error}</div>`;
+        } else {
+          let html = '<div class="row g-3">';
+          
+          // Overall summary
+          if (data.overall_summary) {
+            html += `
+              <div class="col-12">
+                <div class="alert alert-info">
+                  <h6><i class="bi bi-lightbulb"></i> Overall Summary</h6>
+                  <p class="mb-0">${data.overall_summary}</p>
+                </div>
+              </div>
+            `;
+          }
+          
+          // Sentiment distribution
+          if (data.sentiment_distribution) {
+            html += `
+              <div class="col-md-6">
+                <div class="card border-0 bg-light">
+                  <div class="card-body">
+                    <h6>AI Sentiment Distribution</h6>
+                    <div class="small">
+            `;
+            for (const [sentiment, count] of Object.entries(data.sentiment_distribution)) {
+              html += `<div>${sentiment}: <strong>${count}</strong> comments</div>`;
+            }
+            html += '</div></div></div></div>';
+          }
+          
+          // Total comments
+          if (data.total_comments) {
+            html += `
+              <div class="col-md-6">
+                <div class="card border-0 bg-light">
+                  <div class="card-body text-center">
+                    <div class="fs-3 text-primary">${data.total_comments}</div>
+                    <div class="small text-muted">Total Comments Analyzed</div>
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+          
+          html += '</div>';
+          contentDiv.innerHTML = html;
+        }
+      } catch (error) {
+        contentDiv.innerHTML = '<div class="text-danger">Failed to generate insights</div>';
+      } finally {
+        button.disabled = false;
+        button.innerHTML = '<i class="bi bi-magic"></i> Generate Insights';
+      }
+    }
+
+    // Generate summary for individual comment
+    async function generateSummary(commentId) {
+      const button = document.querySelector(`[data-comment-id="${commentId}"]`);
+      const summaryDiv = document.getElementById(`summary-${commentId}`);
+      const originalText = button.innerHTML;
+      
+      button.disabled = true;
+      button.innerHTML = '<i class="bi bi-hourglass-split"></i> Generating...';
+      summaryDiv.innerHTML = '<div class="text-center"><div class="spinner-border spinner-border-sm"></div></div>';
+      
+      try {
+        // Find the comment text
+        const comment = feedbacks.find(f => f.comment_id == commentId);
+        if (!comment) {
+          throw new Error('Comment not found');
+        }
+        
+        const response = await fetch('{{ url_for("api_ai_summary") }}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ comment: comment.comment_text })
+        });
+        
+        const data = await response.json();
+        
+        if (data.summary) {
+          summaryDiv.innerHTML = data.summary;
+        } else {
+          summaryDiv.innerHTML = '<span class="text-danger">Summary generation failed</span>';
+        }
+      } catch (error) {
+        summaryDiv.innerHTML = '<span class="text-danger">Error generating summary</span>';
+      } finally {
+        button.disabled = false;
+        button.innerHTML = originalText;
+      }
+    }
+
+    // Generate wordcloud
+    async function generateWordcloud() {
+      const button = document.getElementById('generate-wordcloud');
+      const container = document.getElementById('wordcloud-container');
+      const originalText = button.innerHTML;
+      
+      button.disabled = true;
+      button.innerHTML = '<i class="bi bi-hourglass-split"></i> Generating...';
+      
+      try {
+        const response = await fetch('{{ url_for("api_generate_wordcloud") }}', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+          // Reload the wordcloud image with cache-busting
+          const timestamp = new Date().getTime();
+          container.innerHTML = `
+            <img src="{{ url_for('static', filename='images/wordcloud.png') }}?t=${timestamp}" 
+                 alt="Word Cloud" 
+                 class="img-fluid" 
+                 style="max-height:400px; display:block; margin:auto;">
+          `;
+          
+          // Show success message
+          const alertDiv = document.createElement('div');
+          alertDiv.className = 'alert alert-success alert-dismissible fade show mt-2';
+          alertDiv.innerHTML = `
+            <i class="bi bi-check-circle"></i> Word cloud generated successfully!
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+          `;
+          container.appendChild(alertDiv);
+          
+          // Auto-dismiss after 3 seconds
+          setTimeout(() => {
+            if (alertDiv.parentNode) {
+              alertDiv.remove();
+            }
+          }, 3000);
+          
+        } else {
+          container.innerHTML = `
+            <div class="alert alert-warning">
+              <i class="bi bi-exclamation-triangle"></i> ${data.message || 'No comments available for word cloud generation'}
+            </div>
+          `;
+        }
+      } catch (error) {
+        container.innerHTML = `
+          <div class="alert alert-danger">
+            <i class="bi bi-x-circle"></i> Error generating word cloud: ${error.message}
+          </div>
+        `;
+      } finally {
+        button.disabled = false;
+        button.innerHTML = originalText;
+      }
+    }
+
+    // Event listeners for AI features
+    document.addEventListener('DOMContentLoaded', function() {
+      // AI status check
+      checkAIStatus();
+      document.getElementById('refresh-ai-status').addEventListener('click', checkAIStatus);
+      
+      // Real-time sentiment analysis
+      document.getElementById('analyze-sentiment').addEventListener('click', analyzeSentiment);
+      
+      // Generate insights
+      document.getElementById('generate-insights').addEventListener('click', generateInsights);
+      
+      // Generate wordcloud
+      document.getElementById('generate-wordcloud').addEventListener('click', generateWordcloud);
+      
+      // Individual summary generation
+      document.querySelectorAll('.generate-summary-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+          const commentId = this.getAttribute('data-comment-id');
+          generateSummary(commentId);
+        });
+      });
+      
+      // Bulk operations
+      document.getElementById('recompute-all-sentiments').addEventListener('click', async function() {
+        if (!confirm('This will recompute ALL sentiments using AI. This may take time. Continue?')) return;
+        
+        this.disabled = true;
+        this.innerHTML = '<i class="bi bi-hourglass-split"></i> Processing...';
+        
+        try {
+          const response = await fetch('{{ url_for("admin_recompute_sentiments") }}', { method: 'POST' });
+          const data = await response.json();
+          alert(data.message || 'Completed');
+          location.reload();
+        } catch (error) {
+          alert('Error occurred during recomputation');
+        } finally {
+          this.disabled = false;
+          this.innerHTML = '<i class="bi bi-arrow-repeat"></i> Recompute All Sentiments';
+        }
+      });
+      
+      document.getElementById('generate-all-summaries').addEventListener('click', async function() {
+        if (!confirm('This will generate summaries for ALL comments. This may take time. Continue?')) return;
+        alert('Bulk summary generation feature coming soon!');
+      });
+      
+      document.getElementById('batch-analyze').addEventListener('click', async function() {
+        if (!confirm('This will run full AI analysis (sentiment + summaries) on ALL comments. This will take significant time. Continue?')) return;
+        alert('Full batch analysis feature coming soon!');
+      });
+    });
+
+    // ========== END AI FUNCTIONALITY ==========
+
+    // Exports
+    function exportCSV(){
+      const headers = ['ID','Stakeholder','Comment','Sentiment','Summary','Act','Date'];
+      const rows = feedbacks.map(f => [f.comment_id, f.stakeholder_name, f.comment_text, f.sentiment, f.summary || '', f.act_title, f.submission_date]);
+      const csvContent = [headers, ...rows].map(r => r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+      const blob = new Blob([csvContent], {type: 'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'mca_comments_export.csv'; document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+    async function exportPDF(){
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const rows = feedbacks.map(f => [f.comment_id, f.stakeholder_name, f.comment_text, f.sentiment, f.summary || '']);
+      doc.text('MCA eConsultation — Comments Export', 14, 16);
+      doc.autoTable({ head:[['ID','Stakeholder','Comment','Sentiment','Summary']], body: rows, startY:22, styles:{fontSize:8}, headStyles:{fillColor:[11,94,215]} });
+      doc.save('mca_comments_export.pdf');
+    }
+
+    // recompute endpoint
+    document.getElementById('recompute').addEventListener('click', async ()=> {
+      if(!confirm('This will recompute missing sentiments/summaries for all rows (heavy). Continue?')) return;
+      const res = await fetch('{{ url_for("admin_recompute_sentiments") }}', { method:'POST' });
+      const json = await res.json();
+      alert(json.message || 'Done');
+      location.reload();
+    });
+
+    // wire export buttons
+    document.getElementById('export-csv').addEventListener('click', exportCSV);
+    document.getElementById('export-pdf').addEventListener('click', exportPDF);
+
+    // draw chart if sentiment section active initially
+    document.addEventListener('DOMContentLoaded', ()=>{
+      document.getElementById('year').innerText = new Date().getFullYear();
+      if(document.getElementById('sentiment-section').classList.contains('active')) drawSentimentChart();
+    });
+  </script>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

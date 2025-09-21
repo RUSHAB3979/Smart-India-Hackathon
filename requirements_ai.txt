@@ -1,0 +1,31 @@
+# AI Service Dependencies for MCA eConsultation Platform
+# Install with: pip install -r requirements_ai.txt
+
+# Core AI/ML libraries
+requests>=2.31.0
+pandas>=2.0.0
+
+# Optional: For advanced AI features
+# torch>=2.0.0
+# transformers>=4.30.0
+# sentence-transformers>=2.2.0
+
+# Web framework (already installed)
+flask>=2.3.0
+
+# Data processing
+numpy>=1.24.0
+
+# Optional: For Ollama integration
+# ollama>=0.1.0
+
+# Optional: For FastAPI AI service
+# fastapi>=0.100.0
+# uvicorn>=0.23.0
+# gradio>=3.40.0
+
+# Word cloud generation
+wordcloud>=1.9.0
+
+# Additional utilities
+python-dotenv>=1.0.0
