@@ -1,0 +1,18 @@
+{
+  "reorganization_completed": true,
+  "timestamp": "2025-09-21",
+  "structure": {
+    "app/": "Main application files (app.py, ai_service.py, config.py)",
+    "data/": "Data files (feedback.csv)",
+    "templates/": "All HTML templates (admin + feedback)",
+    "static/": "Organized static files (css/, images/, js/)",
+    "backups/": "Backup files for safety",
+    "tools/": "Utility and testing tools",
+    "archive/": "Old/unused modules"
+  },
+  "api_configuration": {
+    "primary_file": "app/ai_service.py",
+    "config_file": "config.py",
+    "current_url": "https://retrieval-craig-collective-saints.trycloudflare.com/api/generate"
+  }
+}
