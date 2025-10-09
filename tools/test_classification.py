@@ -1,7 +1,13 @@
-from ai_service import get_ai_service
+import sys
+import os
+
+# Add project root to the Python path
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
+from app.ai_service import get_sentiment_service
 
 print("Testing improved AI classification...")
-service = get_ai_service()
+service = get_sentiment_service()
 
 # Test the problematic comments from the screenshot
 test_comments = [

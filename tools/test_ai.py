@@ -1,4 +1,10 @@
-from ai_service import is_ai_service_available, get_ai_service
+import sys
+import os
+
+# Add project root to the Python path
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
+from app.ai_service import is_ai_service_available, get_ai_service
 
 print("Testing improved AI service connection...")
 try:
